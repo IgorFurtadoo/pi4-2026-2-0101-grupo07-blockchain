@@ -1,8 +1,8 @@
 package com.lemma.blockchain.socket;
 
-import com.lemma.socket.Message;
-import com.lemma.socket.ShutdownNotice;
-import com.lemma.socket.TaskCompletedNotice;
+import com.lemma.blockchain.socket.Comunicado;
+import com.lemma.blockchain.socket.ComunicadoDeDesligamento;
+import com.lemma.blockchain.socket.AvisoDeTaskConcluida;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,27 +14,27 @@ import java.util.List;
  * laço do comando "desativar" do Servidor do exemplo do professor, que percorre a
  * lista de usuários sob synchronized.
  *
- * Sincroniza no mesmo objeto que a ConnectionSupervisor: a própria lista subscribers.
+ * Sincroniza no mesmo objeto que a SupervisoraDeConexao: a própria lista subscribers.
  * Nunca lança exceção para quem chama.
  */
-public class TaskNoticeBroadcaster {
+public class Servidor {
 
-    private static final Logger log = LoggerFactory.getLogger(TaskNoticeBroadcaster.class);
+    private static final Logger log = LoggerFactory.getLogger(Servidor.class);
 
-    private final List<Partner> subscribers;
+    private final List<Parceiro> subscribers;
 
-    public TaskNoticeBroadcaster(List<Partner> subscribers) {
+    public Servidor(List<Parceiro> subscribers) {
         this.subscribers = subscribers;
     }
 
     /** Envia a todos; quem falhar é removido e fechado. Sem confirmação e sem retentativa. */
-    public void broadcast(Message message) {
+    public void broadcast(Comunicado message) {
         try {
             int delivered = 0;
             synchronized (subscribers) {
-                Iterator<Partner> iterator = subscribers.iterator();
+                Iterator<Parceiro> iterator = subscribers.iterator();
                 while (iterator.hasNext()) {
-                    Partner partner = iterator.next();
+                    Parceiro partner = iterator.next();
                     try {
                         partner.send(message);
                         delivered++;
@@ -44,18 +44,18 @@ public class TaskNoticeBroadcaster {
                     }
                 }
             }
-            String taskId = message instanceof TaskCompletedNotice notice ? notice.getTaskId() : "-";
+            String taskId = message instanceof AvisoDeTaskConcluida notice ? notice.getTaskId() : "-";
             log.info("socket: {} assinante(s) avisado(s) (taskId={})", delivered, taskId);
         } catch (RuntimeException e) {
             log.warn("socket: falha no aviso ({})", e.getClass().getSimpleName());
         }
     }
 
-    /** Desligamento limpo: envia ShutdownNotice a todos e fecha todas as conexões. */
+    /** Desligamento limpo: envia ComunicadoDeDesligamento a todos e fecha todas as conexões. */
     public void shutdown() {
         synchronized (subscribers) {
-            ShutdownNotice notice = new ShutdownNotice();
-            for (Partner partner : subscribers) {
+            ComunicadoDeDesligamento notice = new ComunicadoDeDesligamento();
+            for (Parceiro partner : subscribers) {
                 try {
                     partner.send(notice);
                 } catch (Exception e) {

@@ -15,9 +15,9 @@ import com.lemma.blockchain.model.TaskStatus;
 import com.lemma.blockchain.model.Wallet;
 import com.lemma.blockchain.repository.TaskRepository;
 import com.lemma.blockchain.repository.WalletRepository;
-import com.lemma.blockchain.socket.TaskNoticeBroadcaster;
-import com.lemma.socket.Message;
-import com.lemma.socket.TaskCompletedNotice;
+import com.lemma.blockchain.socket.Servidor;
+import com.lemma.blockchain.socket.Comunicado;
+import com.lemma.blockchain.socket.AvisoDeTaskConcluida;
 import org.junit.jupiter.api.Test;
 import org.web3j.crypto.ECKeyPair;
 import org.web3j.crypto.Hash;
@@ -272,10 +272,10 @@ class TaskWorkerTest {
      * Socket falso (CT27): em cada aviso, guarda a mensagem, o retrato gravado e
      * quantos webhooks já tinham saído; se configurado, lança a falha.
      */
-    static class RecordingBroadcaster extends TaskNoticeBroadcaster {
+    static class RecordingBroadcaster extends Servidor {
         private final InMemoryTaskRepository taskRepository;
         private final RecordingCoreApiClient coreApiClient;
-        final List<TaskCompletedNotice> notices = new ArrayList<>();
+        final List<AvisoDeTaskConcluida> notices = new ArrayList<>();
         final List<Stored> storedAtBroadcast = new ArrayList<>();
         final List<Integer> webhooksBeforeBroadcast = new ArrayList<>();
         RuntimeException failure;
@@ -287,8 +287,8 @@ class TaskWorkerTest {
         }
 
         @Override
-        public void broadcast(Message message) {
-            TaskCompletedNotice notice = (TaskCompletedNotice) message;
+        public void broadcast(Comunicado message) {
+            AvisoDeTaskConcluida notice = (AvisoDeTaskConcluida) message;
             notices.add(notice);
             storedAtBroadcast.add(taskRepository.stored.get(notice.getTaskId()));
             webhooksBeforeBroadcast.add(coreApiClient.notifiedTaskIds.size());
@@ -877,7 +877,7 @@ class TaskWorkerTest {
         worker.runCycle();
 
         assertEquals(1, broadcaster.notices.size());
-        TaskCompletedNotice notice = broadcaster.notices.get(0);
+        AvisoDeTaskConcluida notice = broadcaster.notices.get(0);
         TaskResponse body = TaskResponse.from(task);
         assertEquals(body.taskId(), notice.getTaskId());
         assertEquals("CONFIRMED", notice.getStatus());
@@ -896,7 +896,7 @@ class TaskWorkerTest {
 
         worker.runCycle();
 
-        TaskCompletedNotice notice = broadcaster.notices.get(0);
+        AvisoDeTaskConcluida notice = broadcaster.notices.get(0);
         assertEquals("FAILED", notice.getStatus());
         assertEquals("REJECTED_BY_NETWORK", notice.getFailureReason());
         assertNull(notice.getTransactionHash());

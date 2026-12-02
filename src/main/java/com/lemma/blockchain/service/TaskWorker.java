@@ -12,8 +12,8 @@ import com.lemma.blockchain.model.Task;
 import com.lemma.blockchain.model.Wallet;
 import com.lemma.blockchain.repository.TaskRepository;
 import com.lemma.blockchain.repository.WalletRepository;
-import com.lemma.blockchain.socket.TaskNoticeBroadcaster;
-import com.lemma.socket.TaskCompletedNotice;
+import com.lemma.blockchain.socket.Servidor;
+import com.lemma.blockchain.socket.AvisoDeTaskConcluida;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.web3j.crypto.Credentials;
@@ -76,12 +76,12 @@ public class TaskWorker {
     private final KeyCipher keyCipher;
     private final EthereumClient ethereumClient;
     private final CoreApiClient coreApiClient;
-    private final TaskNoticeBroadcaster broadcaster;
+    private final Servidor broadcaster;
     private final long chainId;
 
     public TaskWorker(TaskRepository taskRepository, WalletRepository walletRepository, KeyCipher keyCipher,
                       EthereumClient ethereumClient, CoreApiClient coreApiClient,
-                      TaskNoticeBroadcaster broadcaster, long chainId) {
+                      Servidor broadcaster, long chainId) {
         this.taskRepository = taskRepository;
         this.walletRepository = walletRepository;
         this.keyCipher = keyCipher;
@@ -371,7 +371,7 @@ public class TaskWorker {
     private void notifyCompleted(Task task) {
         try {
             TaskResponse body = TaskResponse.from(task);
-            broadcaster.broadcast(new TaskCompletedNotice(body.taskId(), body.status().name(),
+            broadcaster.broadcast(new AvisoDeTaskConcluida(body.taskId(), body.status().name(),
                     body.transactionHash(),
                     body.failureReason() == null ? null : body.failureReason().name(),
                     body.updatedAt()));

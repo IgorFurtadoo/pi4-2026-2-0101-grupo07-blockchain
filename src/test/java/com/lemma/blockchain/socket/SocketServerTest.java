@@ -1,9 +1,9 @@
 package com.lemma.blockchain.socket;
 
-import com.lemma.socket.Message;
-import com.lemma.socket.ShutdownNotice;
-import com.lemma.socket.SubscribeRequest;
-import com.lemma.socket.TaskCompletedNotice;
+import com.lemma.blockchain.socket.Comunicado;
+import com.lemma.blockchain.socket.ComunicadoDeDesligamento;
+import com.lemma.blockchain.socket.PedidoDeAssinatura;
+import com.lemma.blockchain.socket.AvisoDeTaskConcluida;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Canal de socket (CT27) com sockets reais em 127.0.0.1, porta livre (0), sem Docker.
  * O cliente de teste faz o que o Core API faz: ObjectOutputStream antes do
- * ObjectInputStream, filtro de desserialização, SubscribeRequest primeiro.
+ * ObjectInputStream, filtro de desserialização, PedidoDeAssinatura primeiro.
  */
 class SocketServerTest {
 
@@ -36,16 +36,16 @@ class SocketServerTest {
      * nem maxrefs: no JDK os dois contam o stream inteiro (o reset() não zera) e
      * derrubariam a conexão depois de alguns avisos. maxdepth vale por objeto.
      */
-    static final String CLIENT_FILTER = "maxdepth=5;com.lemma.socket.*;java.lang.String;!*";
+    static final String CLIENT_FILTER = "maxdepth=5;com.lemma.blockchain.socket.*;java.lang.String;!*";
 
-    private final List<Partner> subscribers = new ArrayList<>();
-    private final TaskNoticeBroadcaster broadcaster = new TaskNoticeBroadcaster(subscribers);
+    private final List<Parceiro> subscribers = new ArrayList<>();
+    private final Servidor broadcaster = new Servidor(subscribers);
     private final List<TestClient> clients = new ArrayList<>();
-    private ConnectionAcceptor acceptor;
+    private AceitadoraDeConexao acceptor;
 
     @BeforeEach
     void startServer() throws IOException {
-        acceptor = new ConnectionAcceptor(0, SERVICE_KEY, subscribers);
+        acceptor = new AceitadoraDeConexao(0, SERVICE_KEY, subscribers);
         acceptor.start();
     }
 
@@ -94,11 +94,11 @@ class SocketServerTest {
 
     private TestClient subscribedClient() throws IOException {
         TestClient client = new TestClient();
-        client.send(new SubscribeRequest(SERVICE_KEY));
+        client.send(new PedidoDeAssinatura(SERVICE_KEY));
         return client;
     }
 
-    /** O registro acontece na thread da ConnectionSupervisor: espera até 2 s. */
+    /** O registro acontece na thread da SupervisoraDeConexao: espera até 2 s. */
     private void awaitSubscribers(int expected) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 2000;
         while (System.currentTimeMillis() < deadline) {
@@ -119,8 +119,8 @@ class SocketServerTest {
         assertThrows(IOException.class, client::read);
     }
 
-    private static TaskCompletedNotice notice(String taskId) {
-        return new TaskCompletedNotice(taskId, "CONFIRMED",
+    private static AvisoDeTaskConcluida notice(String taskId) {
+        return new AvisoDeTaskConcluida(taskId, "CONFIRMED",
                 "0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060", null,
                 "2026-10-20T14:36:10Z");
     }
@@ -132,19 +132,19 @@ class SocketServerTest {
         TestClient client = subscribedClient();
         awaitSubscribers(1);
 
-        broadcaster.broadcast(new TaskCompletedNotice("task-1", "FAILED", "0xabc", "TRANSACTION_REVERTED",
+        broadcaster.broadcast(new AvisoDeTaskConcluida("task-1", "FAILED", "0xabc", "TRANSACTION_REVERTED",
                 "2026-10-20T14:36:10Z"));
-        broadcaster.broadcast(new TaskCompletedNotice("task-2", "FAILED", null, "INTERNAL_ERROR",
+        broadcaster.broadcast(new AvisoDeTaskConcluida("task-2", "FAILED", null, "INTERNAL_ERROR",
                 "2026-10-20T14:36:11Z"));
 
-        TaskCompletedNotice first = assertInstanceOf(TaskCompletedNotice.class, client.read());
+        AvisoDeTaskConcluida first = assertInstanceOf(AvisoDeTaskConcluida.class, client.read());
         assertEquals("task-1", first.getTaskId());
         assertEquals("FAILED", first.getStatus());
         assertEquals("0xabc", first.getTransactionHash());
         assertEquals("TRANSACTION_REVERTED", first.getFailureReason());
         assertEquals("2026-10-20T14:36:10Z", first.getUpdatedAt());
 
-        TaskCompletedNotice second = assertInstanceOf(TaskCompletedNotice.class, client.read());
+        AvisoDeTaskConcluida second = assertInstanceOf(AvisoDeTaskConcluida.class, client.read());
         assertEquals("task-2", second.getTaskId());
         assertNull(second.getTransactionHash());
         assertEquals("INTERNAL_ERROR", second.getFailureReason());
@@ -153,7 +153,7 @@ class SocketServerTest {
     @Test
     void wrongKeyIsClosedAndReceivesNothing() throws Exception {
         TestClient client = new TestClient();
-        client.send(new SubscribeRequest("chave-errada"));
+        client.send(new PedidoDeAssinatura("chave-errada"));
 
         assertClosedWithoutMessage(client);
         broadcaster.broadcast(notice("task-1"));
@@ -163,7 +163,7 @@ class SocketServerTest {
     @Test
     void firstMessageOfAnotherTypeIsRefused() throws Exception {
         TestClient client = new TestClient();
-        client.send(new ShutdownNotice());
+        client.send(new ComunicadoDeDesligamento());
 
         assertClosedWithoutMessage(client);
         awaitSubscribers(0);
@@ -181,7 +181,7 @@ class SocketServerTest {
     @Test
     void messageLargerThanTheLimitIsRefused() throws Exception {
         TestClient client = new TestClient();
-        client.send(new SubscribeRequest("x".repeat(10_000)));
+        client.send(new PedidoDeAssinatura("x".repeat(10_000)));
 
         assertClosedWithoutMessage(client);
         awaitSubscribers(0);
@@ -219,7 +219,7 @@ class SocketServerTest {
         awaitSubscribers(1);
         broadcaster.broadcast(notice("task-1"));
 
-        TaskCompletedNotice received = assertInstanceOf(TaskCompletedNotice.class, staying.read());
+        AvisoDeTaskConcluida received = assertInstanceOf(AvisoDeTaskConcluida.class, staying.read());
         assertEquals("task-1", received.getTaskId());
     }
 
@@ -251,7 +251,7 @@ class SocketServerTest {
         }
 
         for (int i = 0; i < rounds; i++) {
-            TaskCompletedNotice received = assertInstanceOf(TaskCompletedNotice.class, live.read());
+            AvisoDeTaskConcluida received = assertInstanceOf(AvisoDeTaskConcluida.class, live.read());
             assertEquals("task-" + i, received.getTaskId());
         }
         worker.join(5000);
@@ -261,7 +261,7 @@ class SocketServerTest {
     // ---------- desligamento ----------
 
     @Test
-    void shutdownSendsShutdownNoticeAndCloses() throws Exception {
+    void shutdownSendsComunicadoDeDesligamentoAndCloses() throws Exception {
         TestClient first = subscribedClient();
         TestClient second = subscribedClient();
         awaitSubscribers(2);
@@ -269,8 +269,8 @@ class SocketServerTest {
         broadcaster.shutdown();
 
         for (TestClient client : List.of(first, second)) {
-            Message message = assertInstanceOf(Message.class, client.read());
-            assertInstanceOf(ShutdownNotice.class, message);
+            Comunicado message = assertInstanceOf(Comunicado.class, client.read());
+            assertInstanceOf(ComunicadoDeDesligamento.class, message);
             assertClosedWithoutMessage(client);
         }
         synchronized (subscribers) {
@@ -279,8 +279,8 @@ class SocketServerTest {
     }
 
     @Test
-    void subscribeRequestNeverPrintsTheKey() {
-        assertTrue(!new SubscribeRequest(SERVICE_KEY).toString().contains(SERVICE_KEY));
-        assertEquals("TaskCompletedNotice[taskId=task-1, status=CONFIRMED]", notice("task-1").toString());
+    void PedidoDeAssinaturaNeverPrintsTheKey() {
+        assertTrue(!new PedidoDeAssinatura(SERVICE_KEY).toString().contains(SERVICE_KEY));
+        assertEquals("AvisoDeTaskConcluida[taskId=task-1, status=CONFIRMED]", notice("task-1").toString());
     }
 }

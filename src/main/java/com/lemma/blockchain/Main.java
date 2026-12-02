@@ -19,9 +19,9 @@ import com.lemma.blockchain.repository.WalletRepository;
 import com.lemma.blockchain.service.TaskService;
 import com.lemma.blockchain.service.TaskWorker;
 import com.lemma.blockchain.service.WalletService;
-import com.lemma.blockchain.socket.ConnectionAcceptor;
-import com.lemma.blockchain.socket.Partner;
-import com.lemma.blockchain.socket.TaskNoticeBroadcaster;
+import com.lemma.blockchain.socket.AceitadoraDeConexao;
+import com.lemma.blockchain.socket.Parceiro;
+import com.lemma.blockchain.socket.Servidor;
 import io.javalin.Javalin;
 import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
@@ -86,15 +86,15 @@ public class Main {
                 Duration.ofSeconds(WEBHOOK_TIMEOUT_SECONDS));
         // Canal de socket (CT27, ADR 0008): a lista de assinantes é compartilhada, como a
         // lista de usuários do Servidor do exemplo do professor.
-        List<Partner> subscribers = new ArrayList<>();
-        TaskNoticeBroadcaster broadcaster = new TaskNoticeBroadcaster(subscribers);
+        List<Parceiro> subscribers = new ArrayList<>();
+        Servidor broadcaster = new Servidor(subscribers);
         TaskWorker taskWorker = new TaskWorker(taskRepository, walletRepository, keyCipher,
                 ethereumClient, coreApiClient, broadcaster, config.chainId());
 
-        ConnectionAcceptor connectionAcceptor = null;
+        AceitadoraDeConexao connectionAcceptor = null;
         if (config.taskSocketPort() > 0) {
             try {
-                connectionAcceptor = new ConnectionAcceptor(config.taskSocketPort(), config.serviceKey(), subscribers);
+                connectionAcceptor = new AceitadoraDeConexao(config.taskSocketPort(), config.serviceKey(), subscribers);
             } catch (IOException e) {
                 log.error("Falha ao abrir a porta {} do socket ({})", config.taskSocketPort(),
                         e.getClass().getSimpleName());
@@ -106,7 +106,7 @@ public class Main {
         } else {
             log.info("socket: desativado (TASK_SOCKET_PORT=0)");
         }
-        ConnectionAcceptor acceptorToClose = connectionAcceptor;
+        AceitadoraDeConexao acceptorToClose = connectionAcceptor;
 
         Javalin app = Javalin.create(javalin -> {
             javalin.jsonMapper(JsonConfig.jsonMapper());
@@ -135,7 +135,7 @@ public class Main {
             stopWorker(workerExecutor);
             sessionFactory.close(); // só depois de o ciclo terminar: ele ainda pode gravar no banco
             // Depois do banco, para não atrasar o fechamento; com o worker parado, nenhum
-            // aviso sai depois do ShutdownNotice.
+            // aviso sai depois do ComunicadoDeDesligamento.
             try {
                 if (acceptorToClose != null) {
                     acceptorToClose.close();

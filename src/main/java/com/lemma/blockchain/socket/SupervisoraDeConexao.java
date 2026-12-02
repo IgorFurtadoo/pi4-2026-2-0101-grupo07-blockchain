@@ -1,7 +1,7 @@
 package com.lemma.blockchain.socket;
 
-import com.lemma.socket.Message;
-import com.lemma.socket.SubscribeRequest;
+import com.lemma.blockchain.socket.Comunicado;
+import com.lemma.blockchain.socket.PedidoDeAssinatura;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,18 +19,18 @@ import java.util.List;
  *
  * Nenhum log traz a chave nem o endereço do cliente.
  */
-public class ConnectionSupervisor extends Thread {
+public class SupervisoraDeConexao extends Thread {
 
-    private static final Logger log = LoggerFactory.getLogger(ConnectionSupervisor.class);
+    private static final Logger log = LoggerFactory.getLogger(SupervisoraDeConexao.class);
 
-    /** Prazo para o cliente mandar o SubscribeRequest. */
+    /** Prazo para o cliente mandar o PedidoDeAssinatura. */
     static final int SUBSCRIBE_TIMEOUT_MILLIS = 5000;
 
     private final Socket connection;
     private final String serviceKey;
-    private final List<Partner> subscribers;
+    private final List<Parceiro> subscribers;
 
-    public ConnectionSupervisor(Socket connection, String serviceKey, List<Partner> subscribers) {
+    public SupervisoraDeConexao(Socket connection, String serviceKey, List<Parceiro> subscribers) {
         super("socket-connection");
         setDaemon(true);
         this.connection = connection;
@@ -40,7 +40,7 @@ public class ConnectionSupervisor extends Thread {
 
     @Override
     public void run() {
-        Partner partner = null;
+        Parceiro partner = null;
         boolean subscribed = false;
         try {
             // Antes de criar o ObjectInputStream: o construtor dele já bloqueia lendo o cabeçalho.
@@ -50,11 +50,11 @@ public class ConnectionSupervisor extends Thread {
             ObjectOutputStream transmitter = new ObjectOutputStream(connection.getOutputStream());
             transmitter.flush();
             ObjectInputStream receiver = new ObjectInputStream(connection.getInputStream());
-            receiver.setObjectInputFilter(Partner.INPUT_FILTER);
-            partner = new Partner(connection, receiver, transmitter);
+            receiver.setObjectInputFilter(Parceiro.INPUT_FILTER);
+            partner = new Parceiro(connection, receiver, transmitter);
 
-            Message first = partner.read();
-            if (!(first instanceof SubscribeRequest request) || !keyMatches(request.getServiceKey())) {
+            Comunicado first = partner.read();
+            if (!(first instanceof PedidoDeAssinatura request) || !keyMatches(request.getServiceKey())) {
                 log.warn("socket: assinatura recusada (primeira mensagem inválida ou chave incorreta)");
                 return;
             }

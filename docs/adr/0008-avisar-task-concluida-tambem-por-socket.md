@@ -4,19 +4,19 @@
 
 **Contexto:** O Blockchain Service avisa o Core API de que uma task chegou ao estado final pelo webhook HTTP CT15, sem retentativa; se o aviso se perde, o Core API recupera pelo CT14. A disciplina pede comunicação por Socket com serialização de objetos Java, no modelo do exemplo do professor (Servidor, Parceiro, Comunicado, AceitadoraDeConexao, SupervisoraDeConexao). O aviso de task concluída é o ponto natural para isso: uma mensagem pequena, do Blockchain Service para o Core API, que já tem um caminho de recuperação.
 
-**Decisão:** Acrescentar um canal de Socket TCP (CT27) **sem substituir** o webhook. O Blockchain Service faz o papel do "Servidor" do exemplo: escuta em `TASK_SOCKET_PORT` (padrão 9091, só na rede `lemma-dev`), aceita a assinatura do Core API com a `SERVICE_KEY` e, no mesmo ponto em que chama o webhook (estado final já gravado), envia antes um `TaskCompletedNotice` com os mesmos campos do CT15. As mensagens ficam no pacote `com.lemma.socket`, idêntico nos dois módulos.
+**Decisão:** Acrescentar um canal de Socket TCP (CT27) **sem substituir** o webhook. O Blockchain Service faz o papel do "Servidor" do exemplo: escuta em `TASK_SOCKET_PORT` (padrão 9091, só na rede `lemma-dev`), aceita a assinatura do Core API com a `SERVICE_KEY` e, no mesmo ponto em que chama o webhook (estado final já gravado), envia antes um `AvisoDeTaskConcluida` com os mesmos campos do CT15. As mensagens ficam no pacote `com.lemma.socket`, idêntico nos dois módulos.
 
-| Exemplo do professor | Lemma (Blockchain Service) |
-|---|---|
-| `Comunicado` | `com.lemma.socket.Message` |
-| `ComunicadoDeDesligamento` | `com.lemma.socket.ShutdownNotice` |
-| (pedidos do cliente) | `com.lemma.socket.SubscribeRequest` |
-| `Resultado` | `com.lemma.socket.TaskCompletedNotice` |
-| `Parceiro` | `com.lemma.blockchain.socket.Partner` |
-| `AceitadoraDeConexao` | `com.lemma.blockchain.socket.ConnectionAcceptor` |
-| `SupervisoraDeConexao` | `com.lemma.blockchain.socket.ConnectionSupervisor` |
-| lista `usuarios` sincronizada | lista `subscribers` (o mesmo objeto é o monitor do supervisor e do broadcaster) |
-| laço do comando "desativar" no `Servidor` | `com.lemma.blockchain.socket.TaskNoticeBroadcaster` (`broadcast` e `shutdown`) |
+| Exemplo do professor                      | Lemma (Blockchain Service)                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| `Comunicado`                              | `com.lemma.socket.Message`                                                      |
+| `ComunicadoDeDesligamento`                | `com.lemma.socket.ComunicadoDeDesligamento`                                     |
+| (pedidos do cliente)                      | `com.lemma.socket.PedidoDeAssinatura`                                           |
+| `Resultado`                               | `com.lemma.socket.AvisoDeTaskConcluida`                                         |
+| `Parceiro`                                | `com.lemma.blockchain.socket.Parceiro`                                          |
+| `AceitadoraDeConexao`                     | `com.lemma.blockchain.socket.AceitadoraDeConexao`                               |
+| `SupervisoraDeConexao`                    | `com.lemma.blockchain.socket.SupervisoraDeConexao`                              |
+| lista `usuarios` sincronizada             | lista `subscribers` (o mesmo objeto é o monitor do supervisor e do broadcaster) |
+| laço do comando "desativar" no `Servidor` | `com.lemma.blockchain.socket.Servidor` (`broadcast` e `shutdown`)               |
 
 **Alternativas consideradas:**
 

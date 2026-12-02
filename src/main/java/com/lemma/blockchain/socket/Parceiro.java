@@ -1,6 +1,6 @@
 package com.lemma.blockchain.socket;
 
-import com.lemma.socket.Message;
+import com.lemma.blockchain.socket.Comunicado;
 
 import java.io.IOException;
 import java.io.ObjectInputFilter;
@@ -14,14 +14,14 @@ import java.util.concurrent.Semaphore;
  * Corresponde ao Parceiro do exemplo do professor: guarda o socket e os dois
  * streams de objetos, envia e recebe mensagens e fecha a conexão.
  */
-public class Partner {
+public class Parceiro {
 
     /**
      * Filtro de desserialização (ADR 0008): só as mensagens do protocolo e String,
      * até 4096 bytes; qualquer outra classe é recusada antes de ser instanciada.
      */
     public static final ObjectInputFilter INPUT_FILTER =
-            ObjectInputFilter.Config.createFilter("maxbytes=4096;com.lemma.socket.*;java.lang.String;!*");
+            ObjectInputFilter.Config.createFilter("maxbytes=4096;com.lemma.blockchain.socket.*;java.lang.String;!*");
 
     private final Socket connection;
     private final ObjectInputStream receiver;
@@ -30,14 +30,14 @@ public class Partner {
     /** Um envio por vez: o worker (broadcast) e o desligamento podem enviar ao mesmo tempo. */
     private final Semaphore mutEx = new Semaphore(1, true);
 
-    public Partner(Socket connection, ObjectInputStream receiver, ObjectOutputStream transmitter) {
+    public Parceiro(Socket connection, ObjectInputStream receiver, ObjectOutputStream transmitter) {
         this.connection = connection;
         this.receiver = receiver;
         this.transmitter = transmitter;
     }
 
     /** Envia uma mensagem ao assinante. Lança IOException se a conexão caiu. */
-    public void send(Message message) throws IOException {
+    public void send(Comunicado message) throws IOException {
         mutEx.acquireUninterruptibly();
         try {
             transmitter.writeObject(message);
@@ -50,8 +50,8 @@ public class Partner {
     }
 
     /** Lê a próxima mensagem do assinante. Bloqueia até chegar algo ou a conexão cair. */
-    public Message read() throws IOException, ClassNotFoundException {
-        return (Message) receiver.readObject();
+    public Comunicado read() throws IOException, ClassNotFoundException {
+        return (Comunicado) receiver.readObject();
     }
 
     /** Fecha a conexão; erros ao fechar são ignorados. */

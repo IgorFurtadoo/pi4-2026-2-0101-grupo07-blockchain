@@ -9,7 +9,7 @@ import com.lemma.blockchain.model.FailureReason;
 import com.lemma.blockchain.model.Task;
 import com.lemma.blockchain.model.TaskStatus;
 import com.lemma.blockchain.model.Wallet;
-import com.lemma.blockchain.socket.TaskNoticeBroadcaster;
+import com.lemma.blockchain.socket.Servidor;
 import com.lemma.blockchain.service.TaskWorkerTest.Stored;
 import org.junit.jupiter.api.Test;
 import org.web3j.crypto.ECKeyPair;
@@ -134,7 +134,7 @@ class TaskWorkerRestartTest {
     /** Worker sobre o banco, a rede e a Core API deste teste. Não guarda estado entre ciclos. */
     private TaskWorker newWorker() {
         return new TaskWorker(taskRepository, walletRepository, keyCipher, network, coreApi,
-                new TaskNoticeBroadcaster(new ArrayList<>()), CHAIN_ID);
+                new Servidor(new ArrayList<>()), CHAIN_ID);
     }
 
     /**

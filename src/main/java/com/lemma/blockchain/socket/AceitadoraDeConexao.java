@@ -10,18 +10,18 @@ import java.util.List;
 
 /**
  * Thread que aceita conexões na porta TASK_SOCKET_PORT (CT27) e entrega cada uma
- * a uma ConnectionSupervisor. Corresponde à AceitadoraDeConexao do exemplo do professor.
+ * a uma SupervisoraDeConexao. Corresponde à AceitadoraDeConexao do exemplo do professor.
  */
-public class ConnectionAcceptor extends Thread {
+public class AceitadoraDeConexao extends Thread {
 
-    private static final Logger log = LoggerFactory.getLogger(ConnectionAcceptor.class);
+    private static final Logger log = LoggerFactory.getLogger(AceitadoraDeConexao.class);
 
     private final ServerSocket serverSocket;
     private final String serviceKey;
-    private final List<Partner> subscribers;
+    private final List<Parceiro> subscribers;
 
     /** Abre a porta já aqui: porta ocupada ou inválida falha na subida do serviço. */
-    public ConnectionAcceptor(int port, String serviceKey, List<Partner> subscribers) throws IOException {
+    public AceitadoraDeConexao(int port, String serviceKey, List<Parceiro> subscribers) throws IOException {
         super("socket-acceptor");
         setDaemon(true);
         this.serverSocket = new ServerSocket(port);
@@ -46,11 +46,11 @@ public class ConnectionAcceptor extends Thread {
                 }
                 continue;
             }
-            new ConnectionSupervisor(connection, serviceKey, subscribers).start();
+            new SupervisoraDeConexao(connection, serviceKey, subscribers).start();
         }
     }
 
-    /** Para de aceitar conexões novas. As já assinadas são fechadas pelo TaskNoticeBroadcaster. */
+    /** Para de aceitar conexões novas. As já assinadas são fechadas pelo Servidor. */
     public void close() {
         try {
             serverSocket.close();
