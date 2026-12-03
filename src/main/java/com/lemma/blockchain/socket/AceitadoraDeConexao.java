@@ -1,5 +1,6 @@
 package com.lemma.blockchain.socket;
 
+import com.lemma.blockchain.service.WalletService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -8,10 +9,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.List;
 
-/**
- * Thread que aceita conexões na porta TASK_SOCKET_PORT (CT27) e entrega cada uma
- * a uma SupervisoraDeConexao. Corresponde à AceitadoraDeConexao do exemplo do professor.
- */
 public class AceitadoraDeConexao extends Thread {
 
     private static final Logger log = LoggerFactory.getLogger(AceitadoraDeConexao.class);
@@ -19,17 +16,17 @@ public class AceitadoraDeConexao extends Thread {
     private final ServerSocket serverSocket;
     private final String serviceKey;
     private final List<Parceiro> subscribers;
+    private final WalletService walletService;
 
-    /** Abre a porta já aqui: porta ocupada ou inválida falha na subida do serviço. */
-    public AceitadoraDeConexao(int port, String serviceKey, List<Parceiro> subscribers) throws IOException {
+    public AceitadoraDeConexao(int port, String serviceKey, List<Parceiro> subscribers, WalletService walletService) throws IOException {
         super("socket-acceptor");
         setDaemon(true);
         this.serverSocket = new ServerSocket(port);
         this.serviceKey = serviceKey;
         this.subscribers = subscribers;
+        this.walletService = walletService;
     }
 
-    /** Porta realmente aberta (nos testes, a porta 0 vira uma porta livre qualquer). */
     public int getPort() {
         return serverSocket.getLocalPort();
     }
@@ -38,24 +35,26 @@ public class AceitadoraDeConexao extends Thread {
     public void run() {
         while (!serverSocket.isClosed()) {
             Socket connection;
+
             try {
                 connection = serverSocket.accept();
             } catch (IOException e) {
                 if (!serverSocket.isClosed()) {
-                    log.warn("socket: falha ao aceitar conexão ({})", e.getClass().getSimpleName());
+                    log.warn("socket: falha ao aceitar conexão ({})",
+                            e.getClass().getSimpleName());
                 }
                 continue;
             }
-            new SupervisoraDeConexao(connection, serviceKey, subscribers).start();
+
+            new SupervisoraDeConexao(connection, serviceKey, subscribers, walletService).start();
         }
     }
 
-    /** Para de aceitar conexões novas. As já assinadas são fechadas pelo Servidor. */
     public void close() {
         try {
             serverSocket.close();
         } catch (IOException e) {
-            // nada a fazer
+            // Nada a fazer.
         }
     }
 }

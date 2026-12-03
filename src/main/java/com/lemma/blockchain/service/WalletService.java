@@ -95,6 +95,14 @@ public class WalletService {
         return new BalanceResponse(Keys.toChecksumAddress(address), balanceEth, NETWORK);
     }
 
+    /**
+     * Verifica se uma carteira está cadastrada no sistema.
+     */
+    public boolean walletExists(String ethereumAddress) {
+        String address = AddressValidator.toCanonical(ethereumAddress);
+        return walletRepository.findByAddress(address).isPresent();
+    }
+
     /** Keys.getAddress devolve 40 hex sem "0x". */
     static String toCanonicalAddress(String addressWithoutPrefix) {
         return "0x" + addressWithoutPrefix.toLowerCase(Locale.ROOT);

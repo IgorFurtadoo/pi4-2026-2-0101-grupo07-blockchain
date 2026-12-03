@@ -94,7 +94,7 @@ public class Main {
         AceitadoraDeConexao connectionAcceptor = null;
         if (config.taskSocketPort() > 0) {
             try {
-                connectionAcceptor = new AceitadoraDeConexao(config.taskSocketPort(), config.serviceKey(), subscribers);
+                connectionAcceptor = new AceitadoraDeConexao(config.taskSocketPort(), config.serviceKey(), subscribers, walletService);
             } catch (IOException e) {
                 log.error("Falha ao abrir a porta {} do socket ({})", config.taskSocketPort(),
                         e.getClass().getSimpleName());

@@ -45,7 +45,7 @@ class SocketServerTest {
 
     @BeforeEach
     void startServer() throws IOException {
-        acceptor = new AceitadoraDeConexao(0, SERVICE_KEY, subscribers);
+        acceptor = new AceitadoraDeConexao(0, SERVICE_KEY, subscribers, null);
         acceptor.start();
     }
 
